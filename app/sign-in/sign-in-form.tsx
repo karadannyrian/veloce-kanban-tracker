@@ -1,6 +1,7 @@
 "use client";
 
 import { GithubIcon, Loader2Icon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,24 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
-export function SignInForm({ githubEnabled, next }: { githubEnabled: boolean; next: string }) {
+export function SignInForm({
+  githubEnabled,
+  emailEnabled,
+  next,
+  notice,
+}: {
+  githubEnabled: boolean;
+  emailEnabled: boolean;
+  next: string;
+  notice?: string | null;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when we are waiting for the user to confirm their address.
+  const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,9 +42,23 @@ export function SignInForm({ githubEnabled, next }: { githubEnabled: boolean; ne
       const { error: authError } =
         mode === "sign-in"
           ? await authClient.signIn.email({ email, password })
-          : await authClient.signUp.email({ email, password, name: name || email.split("@")[0] || "New user" });
+          : await authClient.signUp.email({
+              email,
+              password,
+              name: name || email.split("@")[0] || "New user",
+              callbackURL: "/sign-in?verified=1",
+            });
       if (authError) {
+        if (authError.status === 403) {
+          // Email not verified yet; the server has already mailed a fresh link (sendOnSignIn).
+          setVerifyEmail(email);
+          return;
+        }
         setError(authError.message ?? "Something went wrong. Please try again.");
+        return;
+      }
+      if (mode === "sign-up" && emailEnabled) {
+        setVerifyEmail(email);
         return;
       }
       router.push(next);
@@ -48,7 +76,59 @@ export function SignInForm({ githubEnabled, next }: { githubEnabled: boolean; ne
     if (authError) setError(authError.message ?? "GitHub sign-in failed.");
   }
 
+  async function resend() {
+    if (!verifyEmail) return;
+    setResent(false);
+    const { error: sendError } = await authClient.sendVerificationEmail({
+      email: verifyEmail,
+      callbackURL: "/sign-in?verified=1",
+    });
+    if (sendError) setError(sendError.message ?? "Couldn't send the email. Try again in a bit.");
+    else setResent(true);
+  }
+
   const isSignUp = mode === "sign-up";
+
+  if (verifyEmail) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl">Check your email</CardTitle>
+          <CardDescription>
+            We sent a confirmation link to <span className="font-medium text-foreground">{verifyEmail}</span>. Open it to
+            finish signing in. The link works for one hour.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          {resent ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Sent again. It can take a minute; check spam too.
+            </p>
+          ) : null}
+          <Button type="button" variant="outline" className="w-full" onClick={resend}>
+            Resend email
+          </Button>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto w-full p-0 text-sm"
+            onClick={() => {
+              setVerifyEmail(null);
+              setError(null);
+              setResent(false);
+            }}
+          >
+            Back to sign in
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -57,6 +137,11 @@ export function SignInForm({ githubEnabled, next }: { githubEnabled: boolean; ne
         <CardDescription>{isSignUp ? "Start your own workspace in seconds." : "Sign in to your workspace."}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {notice ? (
+          <p role="status" className="rounded-md border bg-muted px-3 py-2 text-sm">
+            {notice}
+          </p>
+        ) : null}
         {githubEnabled ? (
           <>
             <Button type="button" variant="outline" className="w-full" onClick={github}>
@@ -80,7 +165,17 @@ export function SignInForm({ githubEnabled, next }: { githubEnabled: boolean; ne
             <Input id="email" name="email" type="email" autoComplete="email" required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              {emailEnabled && !isSignUp ? (
+                <Link
+                  href="/forgot-password"
+                  className="rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                  Forgot password?
+                </Link>
+              ) : null}
+            </div>
             <Input
               id="password"
               name="password"

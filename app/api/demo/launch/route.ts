@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { findDemoWorkspaceSlug, launchDemoWorkspace } from "@/lib/demo";
+import { clientIp, takeToken } from "@/lib/rate-limit";
 import { appUrl, hasCrossOriginViolation } from "@/lib/request-guard";
 import { getSession } from "@/lib/session";
 import { roleSchema } from "@/lib/zod/schemas";
@@ -28,6 +29,14 @@ export async function POST(req: NextRequest) {
   if (session) {
     const existing = await findDemoWorkspaceSlug(session.user.id);
     if (existing) return respond(`/${existing}`);
+  }
+
+  // Each new demo creates a user + a seeded org, so cap it per IP (returning visitors above are exempt).
+  const { ok } = await takeToken(`demo-launch:${clientIp(req.headers)}`, 5, 3600);
+  if (!ok) {
+    return wantsJson
+      ? NextResponse.json({ error: "Too many demo launches from your network. Try again in an hour." }, { status: 429 })
+      : NextResponse.redirect(appUrl("/sign-in?error=rate", req), 303);
   }
 
   let roleInput: unknown;

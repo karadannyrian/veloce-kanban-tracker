@@ -11,5 +11,4 @@
   "observability": { "enabled": true }
   // Secrets are NOT stored here. Set them with:
   //   wrangler secret put DATABASE_URL | BETTER_AUTH_SECRET | BETTER_AUTH_URL | GITHUB_CLIENT_ID | GITHUB_CLIENT_SECRET
-  // Non-secret build-time values (NEXT_PUBLIC_APP_URL) go in .env / CI variables.
 }

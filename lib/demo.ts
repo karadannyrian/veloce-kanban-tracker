@@ -40,6 +40,9 @@ export async function launchDemoWorkspace(role: Role): Promise<{ slug: string }>
     select: { id: true, name: true },
   });
 
+  // With email verification on, sign-up doesn't start a session; sign in explicitly (sets the cookie).
+  await auth.api.signInEmail({ body: { email, password } });
+
   const slug = `acme-${id}`;
   try {
     await prisma.$transaction(
@@ -70,6 +73,8 @@ export async function pruneStaleDemos(db: PrismaClient, olderThanHours = 24) {
     where: { isDemo: true, createdAt: { lt: cutoff }, slug: { startsWith: "acme-", not: CANONICAL_DEMO_SLUG } },
     select: { id: true },
   });
+
+  await db.throttle.deleteMany({ where: { windowStart: { lt: cutoff } } });
 
   for (const { id: organizationId } of orgs) {
     await db.$transaction(async (tx) => {

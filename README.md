@@ -27,7 +27,7 @@ pnpm dev                        # http://localhost:3000 → "Launch Live Demo"
 | `DIRECT_URL` | Same screen, pooling off. Used for migrations only |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | App's public URL (`http://localhost:3000` locally) |
-| `NEXT_PUBLIC_APP_URL` | Same as above (inlined at build time) |
+| `RESEND_API_KEY` / `EMAIL_FROM` | Optional. Turns on email verification and password reset (see below) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Optional. The GitHub button hides itself if unset |
 
 ### Scripts
@@ -61,9 +61,8 @@ Do this first, for either host:
 1. At [vercel.com](https://vercel.com) choose **Add New → Project** and import the repo. Keep the Next.js defaults.
 2. Add environment variables:
    `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`,
-   `BETTER_AUTH_URL` = `https://<project>.vercel.app`, `NEXT_PUBLIC_APP_URL` = same.
-3. **Deploy.** If the real domain differs from what you entered, fix the two URL variables and **Redeploy**
-   (`NEXT_PUBLIC_APP_URL` is baked in at build time).
+   `BETTER_AUTH_URL` = `https://<project>.vercel.app`.
+3. **Deploy.** If the real domain differs from what you entered, fix `BETTER_AUTH_URL` and **Redeploy**.
 4. Optional GitHub login: set the OAuth app's callback to `https://<project>.vercel.app/api/auth/callback/github`,
    add `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, redeploy.
 
@@ -74,9 +73,8 @@ Every push to `main` redeploys automatically.
 Use Linux/macOS/WSL; the adapter is unreliable on native Windows.
 
 1. `pnpm dlx wrangler login`
-2. Set `NEXT_PUBLIC_APP_URL` in `.env` to `https://veloce.<your-subdomain>.workers.dev` (you learn the exact address after the first deploy).
-3. `pnpm cf:deploy` (use `pnpm cf:preview` to try it locally first).
-4. Add secrets (each command prompts for the value):
+2. `pnpm cf:deploy` (use `pnpm cf:preview` to try it locally first).
+3. Add secrets (each command prompts for the value):
    ```bash
    pnpm dlx wrangler secret put DATABASE_URL          # pooled string
    pnpm dlx wrangler secret put BETTER_AUTH_SECRET
@@ -84,11 +82,22 @@ Use Linux/macOS/WSL; the adapter is unreliable on native Windows.
    pnpm dlx wrangler secret put GITHUB_CLIENT_ID      # optional
    pnpm dlx wrangler secret put GITHUB_CLIENT_SECRET  # optional
    ```
-5. If the address differs from step 2, correct `NEXT_PUBLIC_APP_URL` and run `pnpm cf:deploy` again.
+4. Once you know the real address, make sure `BETTER_AUTH_URL` matches it exactly.
 
 Alternative: in the Cloudflare dashboard (**Workers & Pages → Import a repository**) use build command
 `pnpm install && pnpm opennextjs-cloudflare build` and deploy command `pnpm wrangler deploy`, with the same
 variables and secrets.
+
+### Email and abuse protection
+
+- **Email (optional).** Create a free key at [resend.com](https://resend.com), set `RESEND_API_KEY` and `EMAIL_FROM`, redeploy.
+  Sign-ups then must confirm their address, and the sign-in page gains **Forgot password?**. Without the key the app
+  runs as before (no verification, no reset). Resend's test sender only delivers to your own account email; to mail
+  anyone, verify a domain in Resend and set `EMAIL_FROM` to an address on it.
+- **Rate limits** (stored in Postgres, so they hold across serverless instances): sign-up 5/hour, sign-in 8/min,
+  reset and verification emails 5/hour, demo launch 5/hour, all per IP. Demo users are exempt from verification and
+  never receive mail. After pulling these changes run `pnpm db:migrate --name email-and-rate-limit`, commit
+  `prisma/migrations/`, then `pnpm db:deploy`.
 
 ### After deploying
 

@@ -15,6 +15,17 @@ export function hasCrossOriginViolation(req: Request): boolean {
   }
 }
 
-export function appUrl(path: string, req: { nextUrl: { origin: string } }): URL {
-  return new URL(path, process.env.BETTER_AUTH_URL ?? req.nextUrl.origin);
+/**
+ * Absolute URL for redirects, built from the origin the browser actually used
+ * (forwarded headers behind Vercel/Cloudflare), never from an env var: a stale
+ * or localhost BETTER_AUTH_URL must not be able to bounce visitors off-site.
+ */
+export function appUrl(
+  path: string,
+  req: { headers: Headers; nextUrl: { origin: string; protocol: string } },
+): URL {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (!host) return new URL(path, req.nextUrl.origin);
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? req.nextUrl.protocol.replace(":", "");
+  return new URL(path, `${proto}://${host}`);
 }
