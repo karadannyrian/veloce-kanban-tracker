@@ -2,7 +2,6 @@ import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BoardFilters } from "@/components/board/board-filters";
 import { Board } from "@/components/board/board";
 import { Badge } from "@/components/ui/badge";
 import { requirePageMembership } from "@/lib/auth-guard";
@@ -56,7 +55,6 @@ export default async function ProjectBoardPage({
         userId={ctx.user.id}
         archived={project.archived}
         hasFilters={Object.keys(filters).length > 0}
-        filters={<BoardFilters members={members} />}
       />
     </div>
   );

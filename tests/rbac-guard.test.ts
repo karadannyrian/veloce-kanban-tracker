@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { runAction } from "@/lib/actions/define";
+import { runAction, type AnyActionDefinition } from "@/lib/actions/define";
 import { ACTIONS, findAction, type ActionName } from "@/lib/actions/registry";
 import { ROLES, ROLE_RANK, type Role } from "@/lib/constants";
 import { HTTP_STATUS } from "@/lib/errors";
@@ -50,6 +50,9 @@ function actAs(role: Role | null, orgs = [ACME]) {
 
 const names = Object.keys(ACTIONS) as ActionName[];
 
+// runAction's generics can't infer over the union of all actions; every entry satisfies AnyActionDefinition.
+const run = (action: AnyActionDefinition, input: unknown) => runAction(action, input);
+
 beforeEach(() => {
   mockDb.reset();
   sessionState.user = null;
@@ -79,7 +82,7 @@ describe("role enforcement happens before any DB write", () => {
         const org = name === "demo.reset" ? DEMO : ACME;
         actAs(role, [org]);
         // Deliberately minimal/garbage payload: authorization must win over validation.
-        const result = await runAction(ACTIONS[name], { orgSlug: org.slug });
+        const result = await run(ACTIONS[name], { orgSlug: org.slug });
 
         expect(result.ok).toBe(false);
         if (allowed) {
@@ -99,13 +102,13 @@ describe("role enforcement happens before any DB write", () => {
 
   it("a VIEWER gets 403, not a validation hint, for a malformed task.move body", async () => {
     actAs("VIEWER");
-    const result = await runAction(ACTIONS["task.move"], { orgSlug: ACME.slug, taskId: 42, toStatus: "NOPE" });
+    const result = await run(ACTIONS["task.move"], { orgSlug: ACME.slug, taskId: 42, toStatus: "NOPE" });
     expect(result).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
   });
 
   it("an ADMIN with a valid payload reaches the transaction (the guard is not over-blocking)", async () => {
     actAs("ADMIN");
-    const result = await runAction(ACTIONS["project.create"], { orgSlug: ACME.slug, name: "Roadmap" });
+    const result = await run(ACTIONS["project.create"], { orgSlug: ACME.slug, name: "Roadmap" });
     expect(mockDb.transactionCalls).toBe(1); // tripwire mock throws → INTERNAL, which is fine here
     expect(result.ok).toBe(false);
   });
@@ -115,7 +118,7 @@ describe("tenant isolation (IDOR)", () => {
   it("returns NOT_FOUND (404) when the org in the URL is not one the caller belongs to", async () => {
     actAs("ADMIN", [ACME]);
     for (const name of names) {
-      const result = await runAction(ACTIONS[name], { orgSlug: OTHER.slug });
+      const result = await run(ACTIONS[name], { orgSlug: OTHER.slug });
       expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
       if (!result.ok) expect(HTTP_STATUS[result.error.code]).toBe(404);
     }
@@ -124,8 +127,8 @@ describe("tenant isolation (IDOR)", () => {
 
   it("answers identically for 'org exists, you're not in it' and 'org does not exist' (no tenant oracle)", async () => {
     actAs("ADMIN", [ACME]);
-    const exists = await runAction(ACTIONS["task.create"], { orgSlug: OTHER.slug });
-    const missing = await runAction(ACTIONS["task.create"], { orgSlug: "no-such-org" });
+    const exists = await run(ACTIONS["task.create"], { orgSlug: OTHER.slug });
+    const missing = await run(ACTIONS["task.create"], { orgSlug: "no-such-org" });
     expect(exists).toEqual(missing);
   });
 
@@ -136,7 +139,7 @@ describe("tenant isolation (IDOR)", () => {
       { id: "m1", userId: ALICE.id, role: "ADMIN", organization: ACME },
       { id: "m2", userId: ALICE.id, role: "VIEWER", organization: OTHER },
     ];
-    const result = await runAction(ACTIONS["task.move"], { orgSlug: OTHER.slug });
+    const result = await run(ACTIONS["task.move"], { orgSlug: OTHER.slug });
     expect(result).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
     expect(mockDb.transactionCalls).toBe(0);
   });
@@ -146,7 +149,7 @@ describe("authentication", () => {
   it("returns UNAUTHENTICATED (401) with no session, for every action", async () => {
     actAs(null);
     for (const name of names) {
-      const result = await runAction(ACTIONS[name], { orgSlug: ACME.slug });
+      const result = await run(ACTIONS[name], { orgSlug: ACME.slug });
       expect(result).toMatchObject({ ok: false, error: { code: "UNAUTHENTICATED" } });
       if (!result.ok) expect(HTTP_STATUS[result.error.code]).toBe(401);
     }
