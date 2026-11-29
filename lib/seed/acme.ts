@@ -19,13 +19,13 @@ const MINUTE = 1;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-type MockKey = "sara" | "marcus" | "priya";
+type MockKey = "vermilia" | "aksel" | "gallant";
 type PersonKey = MockKey | "visitor";
 
 export const MOCK_MEMBERS: ReadonlyArray<{ key: MockKey; name: string; email: string; role: Role }> = [
-  { key: "sara", name: "Sara Okafor", email: `sara.okafor@${DEMO_EMAIL_DOMAIN}`, role: "ADMIN" },
-  { key: "marcus", name: "Marcus Lindqvist", email: `marcus.lindqvist@${DEMO_EMAIL_DOMAIN}`, role: "MEMBER" },
-  { key: "priya", name: "Priya Raman", email: `priya.raman@${DEMO_EMAIL_DOMAIN}`, role: "VIEWER" },
+  { key: "vermilia", name: "Vermilia Grimhollow", email: `vermilia.grimhollow@${DEMO_EMAIL_DOMAIN}`, role: "ADMIN" },
+  { key: "aksel", name: "Aksel Blackthorn", email: `aksel.blackthorn@${DEMO_EMAIL_DOMAIN}`, role: "MEMBER" },
+  { key: "gallant", name: "Gallant Eveningfall", email: `gallant.eveningfall@${DEMO_EMAIL_DOMAIN}`, role: "VIEWER" },
 ];
 
 type ProjectKey = "core" | "mobile";
@@ -58,9 +58,9 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "## Goal\nProtect the public API from bursty clients without hurting legitimate integrations.\n\n- Token bucket per API key, sliding window per IP\n- Return `429` with a `Retry-After` header\n- Expose limits in the dashboard\n\n**Open question:** do we rate-limit by org or by key?",
     status: "TODO",
     priority: "HIGH",
-    assignee: "marcus",
+    assignee: "aksel",
     dueInDays: 6,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 5 * DAY,
     moves: [],
   },
@@ -71,9 +71,9 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Cron on the old VM is a single point of failure.\n\n1. Inventory the 14 existing jobs\n2. Port idempotent ones first\n3. Add dead-letter alerting\n\nSee the runbook for the retry policy.",
     status: "TODO",
     priority: "MEDIUM",
-    assignee: "sara",
+    assignee: "vermilia",
     dueInDays: 14,
-    createdBy: "marcus",
+    createdBy: "aksel",
     createdMinAgo: 4 * DAY,
     moves: [],
   },
@@ -84,11 +84,11 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Users with an expired session bounce between `/sign-in` and `/dashboard`.\n\n**Repro**\n1. Sign in, wait for the cookie to expire\n2. Open any deep link\n\n```ts\n// suspected: next param is re-encoded on every hop\nconst next = encodeURIComponent(location.pathname);\n```",
     status: "IN_PROGRESS",
     priority: "URGENT",
-    assignee: "sara",
+    assignee: "vermilia",
     dueInDays: 1,
-    createdBy: "marcus",
+    createdBy: "aksel",
     createdMinAgo: 3 * DAY,
-    moves: [{ to: "IN_PROGRESS", minAgo: 4 * MINUTE, by: "sara" }],
+    moves: [{ to: "IN_PROGRESS", minAgo: 4 * MINUTE, by: "vermilia" }],
   },
   {
     project: "core",
@@ -97,11 +97,11 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "p95 on `/orders` regressed to 900 ms.\n\n- Add `(customer_id, status, created_at)`\n- Verify with `EXPLAIN (ANALYZE, BUFFERS)`\n- Ship behind a concurrent index build",
     status: "IN_PROGRESS",
     priority: "HIGH",
-    assignee: "marcus",
+    assignee: "aksel",
     dueInDays: 3,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 6 * DAY,
-    moves: [{ to: "IN_PROGRESS", minAgo: 26 * HOUR, by: "marcus" }],
+    moves: [{ to: "IN_PROGRESS", minAgo: 26 * HOUR, by: "aksel" }],
   },
   {
     project: "core",
@@ -110,13 +110,13 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Wire up the OTel SDK and export to the collector.\n\n- [x] Auto-instrument HTTP + Postgres\n- [x] Propagate trace ids into logs\n- [ ] Sampling policy review\n\nReview focus: cardinality of span attributes.",
     status: "IN_REVIEW",
     priority: "MEDIUM",
-    assignee: "sara",
+    assignee: "vermilia",
     dueInDays: 4,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 8 * DAY,
     moves: [
-      { to: "IN_PROGRESS", minAgo: 5 * DAY, by: "sara" },
-      { to: "IN_REVIEW", minAgo: 2 * HOUR, by: "sara" },
+      { to: "IN_PROGRESS", minAgo: 5 * DAY, by: "vermilia" },
+      { to: "IN_REVIEW", minAgo: 2 * HOUR, by: "vermilia" },
     ],
   },
   {
@@ -126,14 +126,14 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Rehearse the upgrade before touching production.\n\n- `pg_upgrade --check` is clean\n- Extensions verified\n- Rollback plan documented\n\n> Production window is booked for next sprint.",
     status: "DONE",
     priority: "HIGH",
-    assignee: "marcus",
+    assignee: "aksel",
     dueInDays: -2,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 12 * DAY,
     moves: [
-      { to: "IN_PROGRESS", minAgo: 9 * DAY, by: "marcus" },
-      { to: "IN_REVIEW", minAgo: 5 * DAY, by: "marcus" },
-      { to: "DONE", minAgo: 3 * DAY, by: "sara" },
+      { to: "IN_PROGRESS", minAgo: 9 * DAY, by: "aksel" },
+      { to: "IN_REVIEW", minAgo: 5 * DAY, by: "aksel" },
+      { to: "DONE", minAgo: 3 * DAY, by: "vermilia" },
     ],
   },
   {
@@ -143,13 +143,13 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Every PR gets an isolated URL with a seeded database branch.\n\n- Neon branch per PR\n- Torn down on merge/close\n- Link posted as a PR comment",
     status: "DONE",
     priority: "MEDIUM",
-    assignee: "sara",
+    assignee: "vermilia",
     dueInDays: -5,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 13 * DAY,
     moves: [
-      { to: "IN_PROGRESS", minAgo: 11 * DAY, by: "sara" },
-      { to: "DONE", minAgo: 6 * DAY, by: "sara" },
+      { to: "IN_PROGRESS", minAgo: 11 * DAY, by: "vermilia" },
+      { to: "DONE", minAgo: 6 * DAY, by: "vermilia" },
     ],
   },
 
@@ -161,9 +161,9 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Marketing needs final assets for both stores.\n\n- 6.7\" and 5.5\" iPhone sets\n- Play Store feature graphic\n- Short + long description, keywords\n\n**Owner:** product marketing.",
     status: "TODO",
     priority: "LOW",
-    assignee: "priya",
+    assignee: "gallant",
     dueInDays: 10,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 2 * DAY,
     moves: [],
   },
@@ -176,7 +176,7 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
     priority: "HIGH",
     assignee: "visitor",
     dueInDays: 2,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 4 * DAY,
     moves: [{ to: "IN_PROGRESS", minAgo: 18 * HOUR, by: "visitor" }],
   },
@@ -187,13 +187,13 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Boards should open instantly on a flaky connection.\n\n- Persist last-seen tasks in SQLite\n- Reconcile on reconnect (last-write-wins per field)\n- Show a subtle *offline* banner",
     status: "IN_REVIEW",
     priority: "MEDIUM",
-    assignee: "marcus",
+    assignee: "aksel",
     dueInDays: 5,
-    createdBy: "marcus",
+    createdBy: "aksel",
     createdMinAgo: 7 * DAY,
     moves: [
-      { to: "IN_PROGRESS", minAgo: 6 * DAY, by: "marcus" },
-      { to: "IN_REVIEW", minAgo: 20 * HOUR, by: "marcus" },
+      { to: "IN_PROGRESS", minAgo: 6 * DAY, by: "aksel" },
+      { to: "IN_REVIEW", minAgo: 20 * HOUR, by: "aksel" },
     ],
   },
   {
@@ -203,13 +203,13 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
       "Walk every core flow with a screen reader.\n\n- Labels on all icon-only buttons\n- Focus order on the board screen\n- Dynamic type up to 200%\n\nFile findings as sub-tasks.",
     status: "IN_REVIEW",
     priority: "HIGH",
-    assignee: "sara",
+    assignee: "vermilia",
     dueInDays: 7,
-    createdBy: "sara",
+    createdBy: "vermilia",
     createdMinAgo: 6 * DAY,
     moves: [
-      { to: "IN_PROGRESS", minAgo: 4 * DAY, by: "sara" },
-      { to: "IN_REVIEW", minAgo: 7 * HOUR, by: "sara" },
+      { to: "IN_PROGRESS", minAgo: 4 * DAY, by: "vermilia" },
+      { to: "IN_REVIEW", minAgo: 7 * HOUR, by: "vermilia" },
     ],
   },
   {
@@ -221,7 +221,7 @@ export const TASK_FIXTURES: ReadonlyArray<TaskFixture> = [
     priority: "MEDIUM",
     assignee: "visitor",
     dueInDays: -1,
-    createdBy: "marcus",
+    createdBy: "aksel",
     createdMinAgo: 8 * DAY,
     moves: [
       { to: "IN_PROGRESS", minAgo: 7 * DAY, by: "visitor" },
@@ -356,22 +356,22 @@ export async function seedAcme(tx: Tx, options: SeedAcmeOptions): Promise<SeedAc
   for (const p of PROJECTS) {
     push({
       organizationId,
-      actorId: actor("sara"),
+      actorId: actor("vermilia"),
       action: "CREATE_PROJECT",
       metadata: { projectId: projectIds[p.key], projectName: p.name },
       createdAt: ago(p.createdMinAgo),
     });
   }
 
-  push({ organizationId, actorId: actor("sara"), action: "ADD_MEMBER", createdAt: ago(14 * DAY),
-    metadata: { memberUserId: ids.marcus, memberName: names.marcus, role: "VIEWER" } });
-  push({ organizationId, actorId: actor("sara"), action: "ADD_MEMBER", createdAt: ago(13 * DAY),
-    metadata: { memberUserId: ids.priya, memberName: names.priya, role: "MEMBER" } });
-  push({ organizationId, actorId: actor("sara"), action: "UPDATE_ROLE", createdAt: ago(12 * DAY),
-    metadata: { memberUserId: ids.marcus, memberName: names.marcus, from: "VIEWER", to: "MEMBER" } });
-  push({ organizationId, actorId: actor("sara"), action: "UPDATE_ROLE", createdAt: ago(6 * DAY),
-    metadata: { memberUserId: ids.priya, memberName: names.priya, from: "MEMBER", to: "VIEWER" } });
-  push({ organizationId, actorId: actor("sara"), action: "ADD_MEMBER", createdAt: ago(2 * DAY),
+  push({ organizationId, actorId: actor("vermilia"), action: "ADD_MEMBER", createdAt: ago(14 * DAY),
+    metadata: { memberUserId: ids.aksel, memberName: names.aksel, role: "VIEWER" } });
+  push({ organizationId, actorId: actor("vermilia"), action: "ADD_MEMBER", createdAt: ago(13 * DAY),
+    metadata: { memberUserId: ids.gallant, memberName: names.gallant, role: "MEMBER" } });
+  push({ organizationId, actorId: actor("vermilia"), action: "UPDATE_ROLE", createdAt: ago(12 * DAY),
+    metadata: { memberUserId: ids.aksel, memberName: names.aksel, from: "VIEWER", to: "MEMBER" } });
+  push({ organizationId, actorId: actor("vermilia"), action: "UPDATE_ROLE", createdAt: ago(6 * DAY),
+    metadata: { memberUserId: ids.gallant, memberName: names.gallant, from: "MEMBER", to: "VIEWER" } });
+  push({ organizationId, actorId: actor("vermilia"), action: "ADD_MEMBER", createdAt: ago(2 * DAY),
     metadata: { memberUserId: visitor.id, memberName: visitor.name, role: visitorMembership.role } });
 
   for (const { fixture, row } of taskRows) {
