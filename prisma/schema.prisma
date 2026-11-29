@@ -1,0 +1,166 @@
+// Veloce data model.
+//
+// The domain models (User, Organization, Membership, Project, Task, Activity)
+// follow the product spec exactly. Two *additive* changes are required by
+// Better Auth and are called out inline:
+//   1. User gains `emailVerified` + `updatedAt` and relations to Session/Account.
+//   2. Session, Account and Verification tables (Better Auth's core schema).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String       @id @default(cuid())
+  email         String       @unique
+  name          String?
+  image         String?
+  isDemo        Boolean      @default(false)
+  memberships   Membership[]
+  assignedTasks Task[]       @relation("TaskAssignee")
+  createdAt     DateTime     @default(now())
+
+  // Better Auth requirements (additive)
+  emailVerified Boolean      @default(false)
+  updatedAt     DateTime     @default(now()) @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+}
+
+model Organization {
+  id         String       @id @default(cuid())
+  slug       String       @unique
+  name       String
+  isDemo     Boolean      @default(false)
+  members    Membership[]
+  projects   Project[]
+  activities Activity[]
+  createdAt  DateTime     @default(now())
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           Role
+  user           User         @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+}
+
+model Project {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  archived       Boolean      @default(false)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  tasks          Task[]
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Task {
+  id             String       @id @default(cuid())
+  projectId      String
+  organizationId String
+  title          String
+  description    String? // Markdown
+  status         TaskStatus   @default(TODO)
+  priority       TaskPriority @default(MEDIUM)
+  position       Float // fractional ordering
+  assigneeId     String?
+  dueDate        DateTime?
+  createdById    String
+  project        Project      @relation(fields: [projectId], references: [id])
+  assignee       User?        @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([projectId, status, position]) // required composite: serves board reads in column order
+  @@index([organizationId])
+}
+
+model Activity {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorId        String
+  action         String // CREATE_TASK | MOVE_TASK | DELETE_TASK | CREATE_PROJECT | UPDATE_ROLE ...
+  metadata       Json // JSONB — { taskTitle, from, to, ... }, validated by Zod in lib/zod/activity.ts
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
+// ── Better Auth core tables (additive) ───────────────────────────────────────
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
