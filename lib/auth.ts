@@ -5,8 +5,15 @@ import { prisma } from "@/lib/db";
 
 const githubConfigured = Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET);
 
+const vercelOrigins = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_URL]
+  .filter((host): host is string => Boolean(host))
+  .map((host) => `https://${host}`);
+
+const baseURL = process.env.BETTER_AUTH_URL ?? vercelOrigins[0];
+
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL,
+  trustedOrigins: [...new Set([baseURL, ...vercelOrigins].filter((o): o is string => Boolean(o)))],
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
 
