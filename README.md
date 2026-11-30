@@ -27,7 +27,7 @@ pnpm dev                        # http://localhost:3000 → "Launch Live Demo"
 | `DIRECT_URL` | Same screen, pooling off. Used for migrations only |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | App's public URL (`http://localhost:3000` locally) |
-| `RESEND_API_KEY` / `EMAIL_FROM` | Optional. Turns on email verification and password reset (see below) |
+| `SMTP_USER` / `SMTP_PASS` or `RESEND_API_KEY` | Optional. Turns on email verification and password reset (see below) |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Optional. The GitHub button hides itself if unset |
 
 ### Scripts
@@ -90,10 +90,14 @@ variables and secrets.
 
 ### Email and abuse protection
 
-- **Email (optional).** Create a free key at [resend.com](https://resend.com), set `RESEND_API_KEY` and `EMAIL_FROM`, redeploy.
-  Sign-ups then must confirm their address, and the sign-in page gains **Forgot password?**. Without the key the app
-  runs as before (no verification, no reset). Resend's test sender only delivers to your own account email; to mail
-  anyone, verify a domain in Resend and set `EMAIL_FROM` to an address on it.
+- **Email (optional), no domain needed: Gmail.** Turn on 2-Step Verification for a Gmail account, create an app
+  password at <https://myaccount.google.com/apppasswords>, then set `SMTP_USER` (your address) and `SMTP_PASS`
+  (the 16 characters) and redeploy. Mail is sent from that address, up to about 500 a day. Vercel only: Cloudflare
+  Workers can't open SMTP connections. Run `pnpm install` first (adds `nodemailer`).
+- **Email via Resend instead.** Set `RESEND_API_KEY` (and `EMAIL_FROM` on a domain you verified in Resend; the test
+  sender only reaches your own account email). Works on both hosts. If both providers are set, SMTP is used.
+- With neither configured the app runs as before: no verification, no password reset. Once email is on, sign-ups
+  must confirm their address and the sign-in page gains **Forgot password?**.
 - **Rate limits** (stored in Postgres, so they hold across serverless instances): sign-up 5/hour, sign-in 8/min,
   reset and verification emails 5/hour, demo launch 5/hour, all per IP. Demo users are exempt from verification and
   never receive mail. After pulling these changes run `pnpm db:migrate --name email-and-rate-limit`, commit

@@ -1,18 +1,39 @@
 import { after } from "next/server";
 
 /**
- * Transactional email through Resend's REST API (plain fetch: no SDK, works on Node and Workers).
- * Without RESEND_API_KEY email is "disabled": verification is not required and password
- * reset is hidden, so the app still works locally and on a fresh deploy.
+ * Transactional email, two interchangeable providers:
+ *  - SMTP (e.g. a Gmail account + app password): SMTP_USER / SMTP_PASS. No domain needed. Node runtimes only (Vercel).
+ *  - Resend's REST API: RESEND_API_KEY. Plain fetch, also works on Workers, but needs a verified domain to mail strangers.
+ * SMTP wins if both are set. With neither, email is "disabled": verification is not required and
+ * password reset is hidden, so the app still works locally and on a fresh deploy.
  */
-export const emailEnabled = Boolean(process.env.RESEND_API_KEY);
+const smtpConfigured = Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+const resendConfigured = Boolean(process.env.RESEND_API_KEY);
+export const emailEnabled = smtpConfigured || resendConfigured;
 
-const FROM = process.env.EMAIL_FROM ?? "Veloce <onboarding@resend.dev>";
+const FROM =
+  process.env.EMAIL_FROM ??
+  (smtpConfigured ? `Veloce <${process.env.SMTP_USER}>` : "Veloce <onboarding@resend.dev>");
 
 const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-async function sendEmail(message: { to: string; subject: string; html: string; text: string }): Promise<void> {
+type Message = { to: string; subject: string; html: string; text: string };
+
+async function sendViaSmtp(message: Message): Promise<void> {
+  // Imported lazily so builds for runtimes without TCP sockets never load it unless SMTP is configured.
+  const { default: nodemailer } = await import("nodemailer");
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST ?? "smtp.gmail.com",
+    port: Number(process.env.SMTP_PORT ?? 465),
+    secure: Number(process.env.SMTP_PORT ?? 465) === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS?.replace(/\s+/g, "") },
+  });
+  await transporter.sendMail({ from: FROM, ...message });
+}
+
+async function sendEmail(message: Message): Promise<void> {
+  if (smtpConfigured) return sendViaSmtp(message);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
