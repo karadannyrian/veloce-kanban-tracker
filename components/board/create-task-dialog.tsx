@@ -1,8 +1,7 @@
 "use client";
 
 import { Loader2Icon } from "lucide-react";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { createTaskAction } from "@/actions/tasks";
 import { AssigneeField, PriorityField, StatusField } from "@/components/board/task-fields";
 import { Button } from "@/components/ui/button";
@@ -18,8 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskPriority, TaskStatus } from "@/lib/constants";
-import { describeError } from "@/lib/errors";
 import type { MemberDTO } from "@/lib/types";
+import { useServerAction } from "@/lib/use-server-action";
 
 export function CreateTaskDialog({
   orgSlug,
@@ -70,18 +69,16 @@ function CreateTaskForm({
   const [status, setStatus] = useState<TaskStatus>(defaultStatus);
   const [priority, setPriority] = useState<TaskPriority>("MEDIUM");
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const { run, pending, error } = useServerAction();
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const description = String(form.get("description") ?? "").trim();
     const dueDate = String(form.get("dueDate") ?? "");
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await createTaskAction({
+    run(
+      () =>
+        createTaskAction({
           orgSlug,
           projectId,
           title: String(form.get("title") ?? ""),
@@ -90,17 +87,9 @@ function CreateTaskForm({
           priority,
           assigneeId,
           dueDate: dueDate || null,
-        });
-        if (!result.ok) {
-          setError(describeError(result.error));
-          return;
-        }
-        toast.success("Task created.");
-        onDone();
-      } catch {
-        setError("Couldn't reach the server. Please try again.");
-      }
-    });
+        }),
+      { success: "Task created.", onSuccess: onDone },
+    );
   }
 
   return (

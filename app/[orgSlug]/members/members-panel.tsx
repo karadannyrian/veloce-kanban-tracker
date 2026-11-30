@@ -24,6 +24,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { ROLES, ROLE_LABEL, type Role } from "@/lib/constants";
 import { describeError } from "@/lib/errors";
 import type { MemberDTO } from "@/lib/types";
+import { useServerAction } from "@/lib/use-server-action";
 
 const LAST_ADMIN_HINT = "This is the only admin. Promote someone else first.";
 
@@ -176,26 +177,15 @@ export function MembersPanel({
 
 function InviteForm({ orgSlug }: { orgSlug: string }) {
   const [role, setRole] = useState<"MEMBER" | "VIEWER">("MEMBER");
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const { run, pending, error } = useServerAction();
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const email = String(new FormData(form).get("email") ?? "");
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await inviteMemberAction({ orgSlug, email, role });
-        if (!result.ok) {
-          setError(describeError(result.error));
-          return;
-        }
-        toast.success(`${email} was added as ${ROLE_LABEL[role].toLowerCase()}.`);
-        form.reset();
-      } catch {
-        setError("Couldn't reach the server. Please try again.");
-      }
+    run(() => inviteMemberAction({ orgSlug, email, role }), {
+      success: `${email} was added as ${ROLE_LABEL[role].toLowerCase()}.`,
+      onSuccess: () => form.reset(),
     });
   }
 

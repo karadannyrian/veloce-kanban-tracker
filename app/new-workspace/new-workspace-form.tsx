@@ -2,36 +2,23 @@
 
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import { createOrgAction } from "@/actions/orgs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { describeError } from "@/lib/errors";
+import { useServerAction } from "@/lib/use-server-action";
 
 export function NewWorkspaceForm() {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const { run, pending, error } = useServerAction();
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("name") ?? "");
-    setError(null);
-    startTransition(async () => {
-      try {
-        const result = await createOrgAction({ name });
-        if (!result.ok) {
-          setError(describeError(result.error));
-          return;
-        }
-        toast.success("Workspace created.");
-        router.push(`/${result.data.slug}`);
-      } catch {
-        setError("Couldn't reach the server. Please try again.");
-      }
+    run(() => createOrgAction({ name }), {
+      success: "Workspace created.",
+      onSuccess: (org) => router.push(`/${org.slug}`),
     });
   }
 

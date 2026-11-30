@@ -18,15 +18,14 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { ListTodoIcon, PlusIcon } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { moveTaskAction } from "@/actions/tasks";
 import { BoardColumn } from "@/components/board/board-column";
 import { BoardFilters } from "@/components/board/board-filters";
-import { CreateTaskDialog } from "@/components/board/create-task-dialog";
 import { TaskCardBody } from "@/components/board/task-card";
-import { TaskSheet } from "@/components/board/task-sheet";
 import { EmptyState } from "@/components/empty-state";
 import { RoleGatedButton } from "@/components/role-gated-button";
 import {
@@ -46,6 +45,12 @@ import { STATUS_LABEL, TASK_STATUSES, type Role, type TaskStatus } from "@/lib/c
 import { describeError } from "@/lib/errors";
 import { can, DENIAL_REASON } from "@/lib/permissions";
 import type { MemberDTO, TaskDTO } from "@/lib/types";
+
+const TaskSheet = dynamic(() => import("@/components/board/task-sheet").then((m) => m.TaskSheet), { ssr: false });
+const CreateTaskDialog = dynamic(
+  () => import("@/components/board/create-task-dialog").then((m) => m.CreateTaskDialog),
+  { ssr: false },
+);
 
 export function Board({
   orgSlug,
@@ -70,11 +75,6 @@ export function Board({
   const canWrite = can(role, "task:write");
   const canEdit = canWrite && !archived;
 
-  // ── optimistic layer ──────────────────────────────────────────────────────
-  // `tasks` is server truth. `useOptimistic` overlays the pending move on top of
-  // it; when the Server Action settles, React drops the overlay. Success → the
-  // revalidated `tasks` already contain the move (no flicker). Failure → the
-  // overlay vanishes and the card snaps back (rollback), and we toast.
   const [optimisticTasks, applyOptimisticMove] = useOptimistic(tasks, applyMove);
   const [, startTransition] = useTransition();
 
@@ -82,15 +82,25 @@ export function Board({
   const byId = useMemo(() => new Map(optimisticTasks.map((t) => [t.id, t])), [optimisticTasks]);
   const membersById = useMemo(() => new Map(members.map((m) => [m.userId, m])), [members]);
 
-  // ── drag state ────────────────────────────────────────────────────────────
-  // While a card is held we show a local `draft` (ids per column) so it can move
-  // across columns live. It is cleared on drop and replaced by the optimistic layer.
   const [draft, setDraftState] = useState<Draft | null>(null);
   const draftRef = useRef<Draft | null>(null);
   const initialRef = useRef<Draft | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createStatus, setCreateStatus] = useState<TaskStatus | null>(null);
+  // Mount each lazy module on first use and keep it mounted so close animations still play.
+  const [sheetLoaded, setSheetLoaded] = useState(false);
+  const [createLoaded, setCreateLoaded] = useState(false);
+
+  function openTask(id: string) {
+    setSheetLoaded(true);
+    setSelectedId(id);
+  }
+
+  function openCreate(status: TaskStatus) {
+    setCreateLoaded(true);
+    setCreateStatus(status);
+  }
 
   function setDraft(next: Draft | null) {
     draftRef.current = next;
@@ -104,8 +114,6 @@ export function Board({
     ) as Columns;
   }, [draft, base, byId]);
 
-  // Mouse: small distance so clicks still open the card. Touch: press-and-hold so scrolling still works.
-  // Keyboard: Space lifts / drops, arrows move, Esc cancels (Enter is reserved for "open details").
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -127,7 +135,6 @@ export function Board({
         const result = await moveTaskAction({ orgSlug, projectId, ...move });
         if (!result.ok) {
           toast.error(describeError(result.error));
-          // Board was stale (someone else changed it) → pull fresh server state.
           if (result.error.code === "CONFLICT" || result.error.code === "NOT_FOUND") router.refresh();
         }
       } catch {
@@ -173,7 +180,6 @@ export function Board({
     initialRef.current = null;
   }
 
-  // Screen-reader narration, using task titles and column names instead of raw ids.
   const announcements: Announcements = {
     onDragStart({ active }) {
       const task = byId.get(String(active.id));
@@ -212,7 +218,7 @@ export function Board({
     <RoleGatedButton
       allowed={canEdit}
       reason={archived ? "This project is archived and read-only." : DENIAL_REASON["task:write"]}
-      onClick={() => setCreateStatus("TODO")}
+      onClick={() => openCreate("TODO")}
     >
       <PlusIcon aria-hidden="true" /> New task
     </RoleGatedButton>
@@ -241,7 +247,6 @@ export function Board({
         </EmptyState>
       ) : (
         <DndContext
-          // Stable id: dnd-kit's default is a global counter, which differs between SSR and the client (hydration mismatch).
           id={`board-${projectId}`}
           sensors={canEdit ? sensors : noSensors}
           collisionDetection={closestCorners}
@@ -266,8 +271,8 @@ export function Board({
                 membersById={membersById}
                 canDrag={canEdit}
                 canCreate={canEdit}
-                onOpen={setSelectedId}
-                onCreate={setCreateStatus}
+                onOpen={openTask}
+                onCreate={openCreate}
               />
             ))}
           </div>
@@ -283,24 +288,28 @@ export function Board({
         </DndContext>
       )}
 
-      <TaskSheet
-        orgSlug={orgSlug}
-        task={selectedTask}
-        members={members}
-        role={role}
-        userId={userId}
-        archived={archived}
-        onClose={() => setSelectedId(null)}
-      />
+      {sheetLoaded ? (
+        <TaskSheet
+          orgSlug={orgSlug}
+          task={selectedTask}
+          members={members}
+          role={role}
+          userId={userId}
+          archived={archived}
+          onClose={() => setSelectedId(null)}
+        />
+      ) : null}
 
-      <CreateTaskDialog
-        orgSlug={orgSlug}
-        projectId={projectId}
-        members={members}
-        defaultStatus={createStatus ?? "TODO"}
-        open={createStatus !== null}
-        onOpenChange={(open) => !open && setCreateStatus(null)}
-      />
+      {createLoaded ? (
+        <CreateTaskDialog
+          orgSlug={orgSlug}
+          projectId={projectId}
+          members={members}
+          defaultStatus={createStatus ?? "TODO"}
+          open={createStatus !== null}
+          onOpenChange={(open) => !open && setCreateStatus(null)}
+        />
+      ) : null}
     </div>
   );
 }

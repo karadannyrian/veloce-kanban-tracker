@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { deleteOrgAction, updateOrgAction } from "@/actions/orgs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { describeError } from "@/lib/errors";
+import { useServerAction } from "@/lib/use-server-action";
 
 export function SettingsForms({
   orgSlug,
@@ -22,38 +21,25 @@ export function SettingsForms({
   canManage: boolean;
 }) {
   const router = useRouter();
-  const [renaming, startRename] = useTransition();
-  const [deleting, startDelete] = useTransition();
+  const renameAction = useServerAction();
+  const deleteAction = useServerAction();
   const [confirm, setConfirm] = useState("");
 
   function rename(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("name") ?? "");
-    startRename(async () => {
-      try {
-        const result = await updateOrgAction({ orgSlug, name });
-        if (result.ok) toast.success("Workspace renamed.");
-        else toast.error(describeError(result.error));
-      } catch {
-        toast.error("Couldn't reach the server. Please try again.");
-      }
-    });
+    renameAction.run(() => updateOrgAction({ orgSlug, name }), { success: "Workspace renamed.", errors: "toast" });
   }
 
   function destroy() {
-    startDelete(async () => {
-      try {
-        const result = await deleteOrgAction({ orgSlug, confirmSlug: confirm });
-        if (!result.ok) {
-          toast.error(describeError(result.error));
-          return;
-        }
-        toast.success("Workspace deleted.");
+    deleteAction.run(() => deleteOrgAction({ orgSlug, confirmSlug: confirm }), {
+      success: "Workspace deleted.",
+      errors: "toast",
+      offlineMessage: "Couldn't reach the server. Workspace was not deleted.",
+      onSuccess: () => {
         router.push("/");
         router.refresh();
-      } catch {
-        toast.error("Couldn't reach the server. Workspace was not deleted.");
-      }
+      },
     });
   }
 
@@ -78,8 +64,8 @@ export function SettingsForms({
               <Label htmlFor="org-name">Workspace name</Label>
               <Input id="org-name" name="name" defaultValue={orgName} required minLength={2} maxLength={80} />
             </div>
-            <Button type="submit" disabled={renaming}>
-              {renaming ? "Saving…" : "Save"}
+            <Button type="submit" disabled={renameAction.pending}>
+              {renameAction.pending ? "Saving…" : "Save"}
             </Button>
           </form>
         </CardContent>
@@ -102,8 +88,8 @@ export function SettingsForms({
               </Label>
               <Input id="confirm-slug" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
             </div>
-            <Button variant="destructive" disabled={deleting || confirm !== orgSlug} onClick={destroy}>
-              {deleting ? "Deleting…" : "Delete workspace"}
+            <Button variant="destructive" disabled={deleteAction.pending || confirm !== orgSlug} onClick={destroy}>
+              {deleteAction.pending ? "Deleting…" : "Delete workspace"}
             </Button>
           </CardContent>
         ) : null}
