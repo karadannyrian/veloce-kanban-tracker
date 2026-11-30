@@ -99,8 +99,9 @@ variables and secrets.
 - With neither configured the app runs as before: no verification, no password reset. Once email is on, sign-ups
   must confirm their address and the sign-in page gains **Forgot password?**.
 - **Rate limits** (stored in Postgres, so they hold across serverless instances): sign-up 5/hour, sign-in 8/min,
-  reset and verification emails 5/hour, demo launch 5/hour, all per IP. Demo users are exempt from verification and
-  never receive mail. After pulling these changes run `pnpm db:migrate --name email-and-rate-limit`, commit
+  reset and verification emails 5/hour, demo launch 5/hour, all per IP. Emails are also capped per address (3 an hour
+  per kind) and per day (`EMAIL_DAILY_LIMIT`, default 400 on Gmail), so one address can't be bombed and quotas can't be drained.
+  Demo users are exempt from verification and never receive mail. After pulling these changes run `pnpm db:migrate --name email-and-rate-limit`, commit
   `prisma/migrations/`, then `pnpm db:deploy`.
 
 ### After deploying

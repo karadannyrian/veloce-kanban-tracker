@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { takeToken } from "@/lib/rate-limit";
 
 /**
  * Transactional email, two interchangeable providers:
@@ -44,16 +45,34 @@ async function sendEmail(message: Message): Promise<void> {
   }
 }
 
+/** Per-address cap (anti email-bombing) and a daily total (keeps Gmail/Resend quotas from being drained). */
+const PER_ADDRESS_LIMIT = 3; // emails of one kind to one address per hour
+const DAILY_LIMIT = Number(process.env.EMAIL_DAILY_LIMIT ?? (smtpConfigured ? 400 : 90));
+
+async function allowed(kind: string, to: string): Promise<boolean> {
+  const address = await takeToken(`email:${kind}:${to.trim().toLowerCase()}`, PER_ADDRESS_LIMIT, 3600);
+  if (!address.ok) {
+    console.warn(`[email] ${kind} suppressed: per-address limit`);
+    return false;
+  }
+  const daily = await takeToken("email:daily", DAILY_LIMIT, 86_400);
+  if (!daily.ok) console.warn(`[email] ${kind} suppressed: daily limit of ${DAILY_LIMIT} reached`);
+  return daily.ok;
+}
+
 /**
  * Send without making the HTTP response wait for (or reveal the timing of) delivery.
- * That keeps "forgot password" from leaking which addresses have accounts.
+ * That keeps "forgot password" from leaking which addresses have accounts. Suppressed
+ * sends are silent for the same reason: the caller always sees the same response.
  */
-function inBackground(task: Promise<void>): void {
-  const guarded = task.catch((error) => console.error("[email] send failed", error));
+function inBackground(kind: string, message: Message): void {
+  const task = (async () => {
+    if (await allowed(kind, message.to)) await sendEmail(message);
+  })().catch((error) => console.error("[email] send failed", error));
   try {
-    after(guarded);
+    after(task);
   } catch {
-    void guarded; // outside a request scope (scripts): just let it run
+    void task; // outside a request scope (scripts): just let it run
   }
 }
 
@@ -79,7 +98,7 @@ export function sendVerificationEmail(to: string, name: string | null | undefine
     url,
     "If you didn't create a Veloce account, you can ignore this message.",
   );
-  inBackground(sendEmail({ to, subject: "Confirm your email for Veloce", html, text }));
+  inBackground("verify", { to, subject: "Confirm your email for Veloce", html, text });
 }
 
 export function sendPasswordResetEmail(to: string, name: string | null | undefined, url: string): void {
@@ -90,5 +109,5 @@ export function sendPasswordResetEmail(to: string, name: string | null | undefin
     url,
     "If you didn't ask for this, you can ignore this message; your password stays the same.",
   );
-  inBackground(sendEmail({ to, subject: "Reset your Veloce password", html, text }));
+  inBackground("reset", { to, subject: "Reset your Veloce password", html, text });
 }
