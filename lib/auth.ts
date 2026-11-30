@@ -14,7 +14,9 @@ const vercelOrigins = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VE
   .filter((host): host is string => Boolean(host))
   .map((host) => `https://${host}`);
 
-const baseURL = process.env.BETTER_AUTH_URL ?? vercelOrigins[0];
+const configuredURL = process.env.BETTER_AUTH_URL;
+const isLocalURL = configuredURL ? /^https?:\/\/(localhost|127\.0\.0\.1)/.test(configuredURL) : false;
+const baseURL = configuredURL && !(process.env.VERCEL && isLocalURL) ? configuredURL : vercelOrigins[0];
 
 export const auth = betterAuth({
   baseURL,
